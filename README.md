@@ -214,3 +214,15 @@ its data at once and animates afterwards. Animations never call the scheduler.
   confirmed. Contributors using Fedora should report any distribution-specific build issues.
 - The simulation logic was also checked against hand-calculated FCFS, SJF and Round Robin results,
   including process-state and ready-queue consistency checks.
+
+## 12. Troubleshooting a stale build
+
+If you switch compilers, change Qt installations, or CMake keeps using an old cached path, remove only the generated `build/` directory and configure again:
+
+```bash
+rm -rf build
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j2
+```
+
+The `build/` directory contains generated CMake and Ninja files and is excluded by `.gitignore`. Do not remove `src/` or any project source files when resetting the build.
