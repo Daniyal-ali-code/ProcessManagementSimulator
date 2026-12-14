@@ -18,7 +18,17 @@ ScenarioDefinition makeCase06BlockedSuspension()
             {ScenarioAction::Suspend, 1, -1, "WAITING -> BLOCKED SUSPENDED",
              "The process is blocked and is also moved out of main memory."},
             {ScenarioAction::Unblock, 1, -1, "BLOCKED SUSPENDED -> READY SUSPENDED",
-             "The event completes, but the process must still be resumed into memory."}
+             "The event completes, but the process must still be resumed into memory."},
+            {ScenarioAction::Resume, 1, -1, "READY SUSPENDED -> READY",
+             "The process returns to memory and joins the Ready Queue."},
+            {ScenarioAction::Schedule, 1, -1, "READY -> RUNNING",
+             "The scheduler dispatches the resumed process."},
+            {ScenarioAction::Tick, 1, -1, "RUNNING continues",
+             "The process has two CPU units left."},
+            {ScenarioAction::Tick, 1, -1, "RUNNING continues",
+             "The process has one CPU unit left."},
+            {ScenarioAction::Tick, 1, -1, "RUNNING -> TERMINATED",
+             "The process uses its final CPU unit and finishes."}
         }
     };
 }

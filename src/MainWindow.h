@@ -19,8 +19,10 @@ class QPlainTextEdit;
 class QPushButton;
 class QResizeEvent;
 class QScrollArea;
+class QShowEvent;
 class QSpinBox;
 class QTableView;
+class QTimer;
 class GanttChart;
 class ProcessTableModel;
 class StateDiagram;
@@ -31,6 +33,7 @@ public:
     explicit MainWindow(QWidget *parent = nullptr);
 
 protected:
+    void showEvent(QShowEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
 
 private slots:
@@ -44,10 +47,15 @@ private slots:
     void resumeSimulation();
     void stepOnce();
     void scheduleNext();
+    void admitProcess();
+    void interruptProcess();
     void blockProcess();
     void unblockProcess();
     void suspendProcess();
+    void suspendWaitingProcess();
     void resumeSuspendedProcess();
+    void completeSuspendedIo();
+    void resumeBlockedProcess();
     void terminateProcess();
     void resetSimulation();
     void loadScenario(int index);
@@ -120,7 +128,8 @@ private:
     QLabel *eduLabel_ = nullptr;
     QGroupBox *eduGroup_ = nullptr;
 
-    QGroupBox *schedGroup_ = nullptr, *procGroup_ = nullptr, *suspendGroup_ = nullptr;
+    QGroupBox *schedGroup_ = nullptr, *procGroup_ = nullptr, *activeProcessesGroup_ = nullptr;
+    QGroupBox *suspendGroup_ = nullptr;
     QGroupBox *demoControlsGroup_ = nullptr;
     QGroupBox *scenarioGroup_ = nullptr;
     QGroupBox *activityLogGroup_ = nullptr;
@@ -129,20 +138,25 @@ private:
     QWidget *leftPanel_ = nullptr;
     QWidget *centerPanel_ = nullptr;
     QScrollArea *dashboardScroll_ = nullptr;
+    QTimer *scenarioTimer_ = nullptr;
     QBoxLayout *headerLayout_ = nullptr;
     QBoxLayout *headerMetricsLayout_ = nullptr;
     QBoxLayout *bodyLayout_ = nullptr;
     QBoxLayout *bottomLayout_ = nullptr;
     QGridLayout *statsGrid_ = nullptr;
     QGridLayout *processGrid_ = nullptr;
+    QGridLayout *suspendGrid_ = nullptr;
     QVector<QWidget *> statCards_;
     QVector<QPushButton *> processButtons_;
     QPushButton *demoButton_ = nullptr, *restartDemoButton_ = nullptr, *stopDemoButton_ = nullptr;
     QPushButton *createButton_ = nullptr, *sampleButton_ = nullptr, *musicPlayerButton_ = nullptr;
     QPushButton *startButton_ = nullptr, *pauseButton_ = nullptr, *resumeButton_ = nullptr;
     QPushButton *scheduleButton_ = nullptr, *stepButton_ = nullptr;
+    QPushButton *admitButton_ = nullptr, *interruptButton_ = nullptr;
     QPushButton *blockButton_ = nullptr, *unblockButton_ = nullptr, *terminateButton_ = nullptr;
     QPushButton *suspendButton_ = nullptr, *resumeSuspendedButton_ = nullptr;
+    QPushButton *suspendWaitingButton_ = nullptr, *completeSuspendedIoButton_ = nullptr;
+    QPushButton *resumeBlockedButton_ = nullptr;
     QPushButton *scenarioNextButton_ = nullptr, *scenarioResetButton_ = nullptr;
     QPushButton *scenarioFullScreenButton_ = nullptr;
     QPushButton *manualModeButton_ = nullptr;
@@ -157,6 +171,7 @@ private:
     bool demoMode_ = false;
     bool presentation_ = false;
     bool reloading_ = false;
+    bool scenarioAutoPaused_ = false;
     int sampleCounter_ = 0;
     QVector<ScenarioDefinition> scenarios_;
     QVector<int> scenarioPids_;

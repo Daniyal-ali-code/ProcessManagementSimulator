@@ -22,7 +22,15 @@ ScenarioDefinition makeCase07EventDuringSuspension()
             {ScenarioAction::Tick, 1, -1, "BLOCKED SUSPENDED -> READY SUSPENDED",
              "I/O completed, but the process must still be resumed into memory."},
             {ScenarioAction::Resume, 1, -1, "READY SUSPENDED -> READY",
-             "The resumed process returns to the Ready Queue."}
+             "The resumed process returns to the Ready Queue."},
+            {ScenarioAction::Schedule, 1, -1, "READY -> RUNNING",
+             "The scheduler dispatches the process after it returns to memory."},
+            {ScenarioAction::Tick, 1, -1, "RUNNING continues",
+             "The process has two CPU units left."},
+            {ScenarioAction::Tick, 1, -1, "RUNNING continues",
+             "The process has one CPU unit left."},
+            {ScenarioAction::Tick, 1, -1, "RUNNING -> TERMINATED",
+             "The process uses its final CPU unit and finishes."}
         }
     };
 }

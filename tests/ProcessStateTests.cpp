@@ -117,8 +117,8 @@ int main(int argc, char *argv[])
                             QString("%1, step %2 succeeds").arg(scenario.title).arg(stepIndex + 1));
         }
 
-        if (scenario.title.startsWith("Case 10"))
-            passed &= check(caseManager.allFinished(), "the three-process case finishes all processes");
+        passed &= check(caseManager.allFinished(),
+                        QString("%1 finishes all its processes").arg(scenario.title));
         if (scenario.title.startsWith("Case 9"))
             passed &= check(caseManager.completedCount() == 1 && caseManager.killedCount() == 1,
                             "the termination case shows both normal and abnormal endings");

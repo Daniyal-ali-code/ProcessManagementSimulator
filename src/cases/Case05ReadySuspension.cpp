@@ -16,7 +16,13 @@ ScenarioDefinition makeCase05ReadySuspension()
             {ScenarioAction::Resume, 1, -1, "READY SUSPENDED -> READY",
              "The process returns to memory and re-enters the Ready Queue."},
             {ScenarioAction::Schedule, 1, -1, "READY -> RUNNING",
-             "The scheduler can now dispatch the resumed process."}
+             "The scheduler can now dispatch the resumed process."},
+            {ScenarioAction::Tick, 1, -1, "RUNNING continues",
+             "The process has two CPU units left."},
+            {ScenarioAction::Tick, 1, -1, "RUNNING continues",
+             "The process has one CPU unit left."},
+            {ScenarioAction::Tick, 1, -1, "RUNNING -> TERMINATED",
+             "The process uses its final CPU unit and finishes."}
         }
     };
 }

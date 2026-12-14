@@ -130,6 +130,8 @@ MainWindow::MainWindow(QWidget *parent)
     root->addWidget(bottomControls_);
     dashboardScroll_->setWidget(central);
     setCentralWidget(dashboardScroll_);
+    scenarioTimer_ = new QTimer(this);
+    connect(scenarioTimer_, &QTimer::timeout, this, &MainWindow::runNextScenarioStep);
     updateResponsiveLayout();
 
     connectSignals();
@@ -167,6 +169,12 @@ void MainWindow::resizeEvent(QResizeEvent *event)
     updateResponsiveLayout();
 }
 
+void MainWindow::showEvent(QShowEvent *event)
+{
+    QMainWindow::showEvent(event);
+    QTimer::singleShot(0, this, [this]() { updateResponsiveLayout(); });
+}
+
 void MainWindow::updateResponsiveLayout()
 {
     if (!dashboardScroll_ || !bodyLayout_ || !bottomLayout_ || !statsGrid_ || !processGrid_ || !table_)
@@ -189,17 +197,21 @@ void MainWindow::updateResponsiveLayout()
     for (int column = 0; column < 7; ++column)
         statsGrid_->setColumnStretch(column, column < stateColumns ? 1 : 0);
 
-    const int controlColumns = width >= 1250 ? 8 : (width >= 760 ? 4 : 3);
+    const int controlColumns = width >= 1250 ? 5 : (width >= 760 ? 4 : 2);
     for (QPushButton *button : processButtons_)
         processGrid_->removeWidget(button);
     for (int i = 0; i < processButtons_.size(); ++i)
         processGrid_->addWidget(processButtons_[i], i / controlColumns, i % controlColumns);
-    for (int column = 0; column < 8; ++column)
+    for (int column = 0; column < 5; ++column)
         processGrid_->setColumnStretch(column, column < controlColumns ? 1 : 0);
 
     const bool compactTable = width < 900;
-    for (int column : {3, 5, 6, 7})
-        table_->setColumnHidden(column, compactTable);
+    for (int column = 0; column < table_->model()->columnCount(); ++column) {
+        const bool guidedColumn = column == 0 || column == 2 || column == 8;
+        const bool hideCompactColumn = compactTable
+            && (column == 3 || column == 5 || column == 6 || column == 7);
+        table_->setColumnHidden(column, scenarioMode_ ? !guidedColumn : hideCompactColumn);
+    }
 }
 
 QWidget *MainWindow::buildHeader()
@@ -278,43 +290,6 @@ QWidget *MainWindow::buildLeftPanel()
     col->setContentsMargins(0, 0, 4, 0);
     col->setSpacing(5);
 
-    auto *processTools = new QGroupBox("Add Processes");
-    auto *processToolsLayout = new QVBoxLayout(processTools);
-    processToolsLayout->setContentsMargins(8, 12, 8, 8);
-    processToolsLayout->setSpacing(5);
-    createButton_ = makeButton("Create Process", "Ctrl+N");
-    musicPlayerButton_ = makeButton("Add Music Player");
-    sampleButton_ = makeButton("Add 5 Sample Processes");
-    musicPlayerButton_->setToolTip("Add a Music Player process that requests I/O during execution.");
-    processToolsLayout->addWidget(createButton_);
-    processToolsLayout->addWidget(musicPlayerButton_);
-    processToolsLayout->addWidget(sampleButton_);
-    col->addWidget(processTools);
-
-    demoControlsGroup_ = new QGroupBox("Demonstration Controls");
-    auto *demoGrid = new QGridLayout(demoControlsGroup_);
-    demoGrid->setContentsMargins(8, 12, 8, 8);
-    demoGrid->setHorizontalSpacing(5);
-    demoGrid->setVerticalSpacing(5);
-    startButton_ = makeButton("Auto Run", "F5");
-    pauseButton_ = makeButton("Pause", "F6");
-    resumeButton_ = makeButton("Resume", "F7");
-    stepButton_ = makeButton("Step", "F9");
-    demoButton_ = makeButton("Start Demo", "Ctrl+D", "demoButton");
-    restartDemoButton_ = makeButton("Restart Demo");
-    stopDemoButton_ = makeButton("Stop Demo");
-    presentationButton_ = makeButton("Presentation Mode");
-    presentationButton_->setCheckable(true);
-    const QList<QPushButton *> demoButtons = {
-        startButton_, pauseButton_, resumeButton_, stepButton_,
-        demoButton_, restartDemoButton_, stopDemoButton_, presentationButton_
-    };
-    for (int i = 0; i < demoButtons.size(); ++i)
-        demoGrid->addWidget(demoButtons[i], i / 2, i % 2);
-    demoGrid->setColumnStretch(0, 1);
-    demoGrid->setColumnStretch(1, 1);
-    col->addWidget(demoControlsGroup_);
-
     scenarioGroup_ = new QGroupBox("Guided Cases");
     auto *caseLayout = new QVBoxLayout(scenarioGroup_);
     caseLayout->setContentsMargins(8, 12, 8, 8);
@@ -322,19 +297,40 @@ QWidget *MainWindow::buildLeftPanel()
     scenarioList_ = new QListWidget;
     for (const ScenarioDefinition &scenario : scenarios_)
         scenarioList_->addItem(scenario.title);
-    scenarioList_->setMinimumHeight(220);
+    scenarioList_->setMinimumHeight(210);
     scenarioList_->setSelectionMode(QAbstractItemView::SingleSelection);
-    scenarioNextButton_ = makeButton("Run Next Case Step");
-    scenarioResetButton_ = makeButton("Reset Case");
+    caseLayout->addWidget(scenarioList_, 1);
+    col->addWidget(scenarioGroup_, 1);
+
+    demoControlsGroup_ = new QGroupBox("Demonstration Controls");
+    auto *demoGrid = new QGridLayout(demoControlsGroup_);
+    demoGrid->setContentsMargins(8, 12, 8, 8);
+    demoGrid->setHorizontalSpacing(5);
+    demoGrid->setVerticalSpacing(5);
+    scenarioNextButton_ = makeButton("Next Step");
+    startButton_ = makeButton("Auto Run", "F5");
+    pauseButton_ = makeButton("Pause", "F6");
+    resumeButton_ = makeButton("Resume", "F7");
+    stopDemoButton_ = makeButton("Stop");
+    scenarioResetButton_ = makeButton("Reset Scenario");
     scenarioFullScreenButton_ = makeButton("Full Screen");
     scenarioFullScreenButton_->setToolTip("Show the selected case in presentation mode. Press F11 to exit.");
-    manualModeButton_ = makeButton("Open Full Simulator");
-    caseLayout->addWidget(scenarioList_, 1);
-    caseLayout->addWidget(scenarioNextButton_);
-    caseLayout->addWidget(scenarioResetButton_);
-    caseLayout->addWidget(scenarioFullScreenButton_);
-    caseLayout->addWidget(manualModeButton_);
-    col->addWidget(scenarioGroup_);
+    manualModeButton_ = makeButton("Manual Mode");
+    stepButton_ = makeButton("Step", "F9");
+    demoButton_ = makeButton("Start Demo", "Ctrl+D", "demoButton");
+    restartDemoButton_ = makeButton("Restart Demo");
+    presentationButton_ = makeButton("Presentation Mode");
+    presentationButton_->setCheckable(true);
+    const QList<QPushButton *> demoButtons = {
+        scenarioNextButton_, startButton_, pauseButton_, resumeButton_,
+        stopDemoButton_, scenarioResetButton_, scenarioFullScreenButton_, manualModeButton_,
+        stepButton_, demoButton_, restartDemoButton_, presentationButton_
+    };
+    for (int i = 0; i < demoButtons.size(); ++i)
+        demoGrid->addWidget(demoButtons[i], i / 2, i % 2);
+    demoGrid->setColumnStretch(0, 1);
+    demoGrid->setColumnStretch(1, 1);
+    col->addWidget(demoControlsGroup_);
 
     // Keep the configured scheduler available to the simulation code, but out of the teaching UI.
     schedGroup_ = new QGroupBox("Scheduler");
@@ -347,7 +343,7 @@ QWidget *MainWindow::buildLeftPanel()
     sl->addRow("Algorithm", algoCombo_);
     sl->addRow("Time quantum", quantumSpin_);
     col->addWidget(schedGroup_);
-    col->addStretch(1);
+    col->addStretch(0);
     scroll->setWidget(content);
     return scroll;
 }
@@ -368,20 +364,8 @@ QWidget *MainWindow::buildCenter()
     diagram_ = new StateDiagram(&pm_);
     col->addWidget(diagram_, 6);
 
-    auto *queues = new QFrame;
-    queues->setObjectName("queueStrip");
-    auto *queueLayout = new QHBoxLayout(queues);
-    queueLayout->setContentsMargins(10, 5, 10, 5);
-    cpuStatusLabel_ = makeLabel("CPU: Idle");
-    readyQueueLabel_ = makeLabel("Ready Queue: empty");
-    waitingQueueLabel_ = makeLabel("Waiting Queue: empty");
-    for (QLabel *label : {cpuStatusLabel_, readyQueueLabel_, waitingQueueLabel_}) {
-        label->setWordWrap(true);
-        queueLayout->addWidget(label, 1);
-    }
-    col->addWidget(queues);
-
-    auto *processGroup = new QGroupBox("Process Control Block (PCB)");
+    auto *processGroup = new QGroupBox("Active Processes");
+    activeProcessesGroup_ = processGroup;
     auto *processLayout = new QVBoxLayout(processGroup);
     processLayout->setContentsMargins(8, 12, 8, 8);
     table_ = new QTableView;
@@ -394,6 +378,19 @@ QWidget *MainWindow::buildCenter()
     table_->setMinimumHeight(125);
     processLayout->addWidget(table_);
     col->addWidget(processGroup, 2);
+
+    auto *queues = new QFrame;
+    queues->setObjectName("queueStrip");
+    auto *queueLayout = new QHBoxLayout(queues);
+    queueLayout->setContentsMargins(10, 5, 10, 5);
+    cpuStatusLabel_ = makeLabel("CPU: Idle");
+    readyQueueLabel_ = makeLabel("Ready Queue: empty");
+    waitingQueueLabel_ = makeLabel("Waiting Queue: empty");
+    for (QLabel *label : {cpuStatusLabel_, readyQueueLabel_, waitingQueueLabel_}) {
+        label->setWordWrap(true);
+        queueLayout->addWidget(label, 1);
+    }
+    col->addWidget(queues);
 
     gantt_ = new GanttChart(&engine_);
     ganttScroll_ = new QScrollArea;
@@ -478,13 +475,20 @@ QWidget *MainWindow::buildBottomControls()
     processGrid_->setHorizontalSpacing(5);
     processGrid_->setVerticalSpacing(5);
 
+    createButton_ = makeButton("Create Process", "Ctrl+N");
+    musicPlayerButton_ = makeButton("Add Music Player");
+    sampleButton_ = makeButton("Add 5 Sample Processes");
+    musicPlayerButton_->setToolTip("Add a Music Player process that requests I/O during execution.");
+    admitButton_ = makeButton("Admit to Ready");
     scheduleButton_ = makeButton("Allocate CPU", "F8");
     blockButton_ = makeButton("Request I/O", "Ctrl+B");
     unblockButton_ = makeButton("Complete I/O", "Ctrl+U");
+    interruptButton_ = makeButton("Interrupt Process");
     terminateButton_ = makeButton("Terminate", "Del", "dangerButton");
     resetButton_ = makeButton("Reset", "Ctrl+R");
     processButtons_ = {
-        scheduleButton_, blockButton_, unblockButton_, terminateButton_, resetButton_
+        createButton_, admitButton_, scheduleButton_, blockButton_, unblockButton_,
+        interruptButton_, terminateButton_, resetButton_, musicPlayerButton_, sampleButton_
     };
     for (int i = 0; i < processButtons_.size(); ++i)
         processGrid_->addWidget(processButtons_[i], 0, i);
@@ -493,16 +497,29 @@ QWidget *MainWindow::buildBottomControls()
     bottomLayout_->addWidget(procGroup_, 4);
 
     suspendGroup_ = new QGroupBox("Suspension Controls");
-    auto *suspendLayout = new QVBoxLayout(suspendGroup_);
-    suspendLayout->setContentsMargins(8, 13, 8, 7);
-    suspendLayout->setSpacing(5);
-    suspendButton_ = makeButton("Suspend Selected");
-    resumeSuspendedButton_ = makeButton("Resume Selected");
-    suspendButton_->setToolTip("Suspend a selected READY or WAITING process.");
-    resumeSuspendedButton_->setToolTip("Return a selected suspended process to main memory.");
-    suspendLayout->addWidget(suspendButton_);
-    suspendLayout->addWidget(resumeSuspendedButton_);
-    bottomLayout_->addWidget(suspendGroup_, 1);
+    suspendGrid_ = new QGridLayout(suspendGroup_);
+    suspendGrid_->setContentsMargins(8, 13, 8, 7);
+    suspendGrid_->setHorizontalSpacing(5);
+    suspendGrid_->setVerticalSpacing(5);
+    suspendButton_ = makeButton("Suspend Ready");
+    resumeSuspendedButton_ = makeButton("Resume Ready");
+    suspendWaitingButton_ = makeButton("Suspend Waiting");
+    completeSuspendedIoButton_ = makeButton("Complete Suspended I/O");
+    resumeBlockedButton_ = makeButton("Resume Blocked");
+    suspendButton_->setToolTip("Move a selected READY process out of main memory.");
+    suspendWaitingButton_->setToolTip("Move a selected WAITING process out of main memory.");
+    resumeSuspendedButton_->setToolTip("Return a READY SUSPENDED process to the Ready Queue.");
+    completeSuspendedIoButton_->setToolTip("Complete I/O while the process remains suspended.");
+    resumeBlockedButton_->setToolTip("Return a BLOCKED SUSPENDED process to WAITING.");
+    const QList<QPushButton *> suspendButtons = {
+        suspendButton_, resumeSuspendedButton_, suspendWaitingButton_,
+        completeSuspendedIoButton_, resumeBlockedButton_
+    };
+    for (int i = 0; i < suspendButtons.size(); ++i)
+        suspendGrid_->addWidget(suspendButtons[i], i / 2, i % 2);
+    suspendGrid_->setColumnStretch(0, 1);
+    suspendGrid_->setColumnStretch(1, 1);
+    bottomLayout_->addWidget(suspendGroup_, 2);
 
     return bar;
 }
@@ -512,15 +529,20 @@ void MainWindow::connectSignals()
     connect(createButton_, &QPushButton::clicked, this, &MainWindow::createProcessDialog);
     connect(musicPlayerButton_, &QPushButton::clicked, this, &MainWindow::addMusicPlayerProcess);
     connect(sampleButton_, &QPushButton::clicked, this, &MainWindow::addSampleProcesses);
+    connect(admitButton_, &QPushButton::clicked, this, &MainWindow::admitProcess);
     connect(startButton_, &QPushButton::clicked, this, &MainWindow::startSimulation);
     connect(pauseButton_, &QPushButton::clicked, this, &MainWindow::pauseSimulation);
     connect(resumeButton_, &QPushButton::clicked, this, &MainWindow::resumeSimulation);
     connect(stepButton_, &QPushButton::clicked, this, &MainWindow::stepOnce);
     connect(scheduleButton_, &QPushButton::clicked, this, &MainWindow::scheduleNext);
+    connect(interruptButton_, &QPushButton::clicked, this, &MainWindow::interruptProcess);
     connect(blockButton_, &QPushButton::clicked, this, &MainWindow::blockProcess);
     connect(unblockButton_, &QPushButton::clicked, this, &MainWindow::unblockProcess);
     connect(suspendButton_, &QPushButton::clicked, this, &MainWindow::suspendProcess);
+    connect(suspendWaitingButton_, &QPushButton::clicked, this, &MainWindow::suspendWaitingProcess);
     connect(resumeSuspendedButton_, &QPushButton::clicked, this, &MainWindow::resumeSuspendedProcess);
+    connect(completeSuspendedIoButton_, &QPushButton::clicked, this, &MainWindow::completeSuspendedIo);
+    connect(resumeBlockedButton_, &QPushButton::clicked, this, &MainWindow::resumeBlockedProcess);
     connect(terminateButton_, &QPushButton::clicked, this, &MainWindow::terminateProcess);
     connect(resetButton_, &QPushButton::clicked, this, &MainWindow::resetSimulation);
     connect(demoButton_, &QPushButton::clicked, this, &MainWindow::startDemo);
@@ -609,6 +631,8 @@ void MainWindow::loadScenario(int index)
         }
     }
 
+    scenarioTimer_->stop();
+    scenarioAutoPaused_ = false;
     {
         const QSignalBlocker blocker(scenarioList_);
         scenarioList_->setCurrentRow(index);
@@ -722,9 +746,24 @@ void MainWindow::runNextScenarioStep()
         selectPid(pid);
     }
 
-    if (!executeScenarioStep(step, pid, pm_, engine_)) return;
+    if (!executeScenarioStep(step, pid, pm_, engine_)) {
+        scenarioTimer_->stop();
+        scenarioAutoPaused_ = false;
+        updateButtons();
+        return;
+    }
 
     ++scenarioStepIndex_;
+    if (scenarioStepIndex_ >= scenario.steps.size()) {
+        scenarioTimer_->stop();
+        scenarioAutoPaused_ = false;
+        if (pm_.allFinished()) {
+            setBanner("Guided case complete. Every process reached TERMINATED.",
+                      "Reset the scenario to demonstrate it again.");
+        } else {
+            pm_.reject("This guided case ended before every process reached TERMINATED.");
+        }
+    }
     updateScenarioPanel();
     updateButtons();
 }
@@ -747,9 +786,15 @@ void MainWindow::updateScenarioPanel()
 
     const int stepCount = scenario.steps.size();
     if (scenarioStepIndex_ >= stepCount) {
-        scenarioProgressLabel_->setText(QString("Case complete: %1 steps.").arg(stepCount));
-        scenarioNextLabel_->setText("All case steps are complete. Reset This Case to replay it.");
-        scenarioReasonLabel_->clear();
+        if (pm_.allFinished()) {
+            scenarioProgressLabel_->setText(QString("Case complete: %1 steps.").arg(stepCount));
+            scenarioNextLabel_->setText("All processes reached TERMINATED. Reset Scenario to replay it.");
+            scenarioReasonLabel_->clear();
+        } else {
+            scenarioProgressLabel_->setText("Case steps ended before all processes terminated.");
+            scenarioNextLabel_->setText("Reset Scenario and replay this case.");
+            scenarioReasonLabel_->setText("At least one process is still active; the case is not complete.");
+        }
     } else {
         const ScenarioStep &step = scenario.steps[scenarioStepIndex_];
         scenarioProgressLabel_->setText(QString("Next step: %1 of %2")
@@ -775,6 +820,8 @@ void MainWindow::updateScenarioPanel()
 void MainWindow::leaveGuidedMode()
 {
     if (!scenarioMode_) return;
+    scenarioTimer_->stop();
+    scenarioAutoPaused_ = false;
     scenarioMode_ = false;
     updateModeVisibility();
     updateScenarioPanel();
@@ -841,19 +888,49 @@ void MainWindow::startSimulation()
         QMessageBox::information(this, "Finished", "All processes are terminated. Reset or create new processes.");
         return;
     }
+    if (scenarioMode_) {
+        scenarioAutoPaused_ = false;
+        scenarioTimer_->start();
+        statusBar()->showMessage("Auto Run is stepping through this case until every process is TERMINATED.");
+        updateButtons();
+        return;
+    }
     leaveGuidedMode();
     applySpeed();
     engine_.start();
 }
 
-void MainWindow::pauseSimulation() { engine_.pause(); }
-void MainWindow::resumeSimulation() { engine_.resume(); }
+void MainWindow::pauseSimulation()
+{
+    if (scenarioTimer_->isActive()) {
+        scenarioTimer_->stop();
+        scenarioAutoPaused_ = true;
+        updateButtons();
+        return;
+    }
+    engine_.pause();
+}
+
+void MainWindow::resumeSimulation()
+{
+    if (scenarioAutoPaused_ && scenarioMode_) {
+        scenarioAutoPaused_ = false;
+        scenarioTimer_->start();
+        updateButtons();
+        return;
+    }
+    engine_.resume();
+}
 
 void MainWindow::stepOnce()
 {
     if (engine_.runState() == SimulationEngine::RunState::Running) return;
     if (pm_.processes().isEmpty() || pm_.allFinished()) {
         statusBar()->showMessage("Nothing to simulate: create processes first.", 4000);
+        return;
+    }
+    if (scenarioMode_) {
+        runNextScenarioStep();
         return;
     }
     leaveGuidedMode();
@@ -865,6 +942,38 @@ void MainWindow::scheduleNext()
     if (engine_.runState() == SimulationEngine::RunState::Running) return;  // automatic mode does it
     leaveGuidedMode();
     engine_.scheduleNext();
+}
+
+void MainWindow::admitProcess()
+{
+    leaveGuidedMode();
+    int pid = -1;
+    const Process *selected = selectedPid_ == -1 ? nullptr : pm_.find(selectedPid_);
+    if (selected && selected->state == ProcessState::New && selected->arrivalTime <= pm_.clock())
+        pid = selected->pid;
+    if (pid == -1) {
+        for (const Process &process : pm_.processes()) {
+            if (process.state == ProcessState::New && process.arrivalTime <= pm_.clock()) {
+                pid = process.pid;
+                break;
+            }
+        }
+    }
+    if (pid == -1) {
+        pm_.reject("No NEW process has arrived and is ready to be admitted.");
+        return;
+    }
+    pm_.admit(pid);
+}
+
+void MainWindow::interruptProcess()
+{
+    leaveGuidedMode();
+    if (pm_.runningPid() == -1) {
+        pm_.reject("No process is RUNNING, so there is nothing to interrupt.");
+        return;
+    }
+    pm_.preempt("interrupted by the user");
 }
 
 void MainWindow::blockProcess()
@@ -902,8 +1011,20 @@ void MainWindow::unblockProcess()
 void MainWindow::suspendProcess()
 {
     leaveGuidedMode();
-    if (selectedPid_ == -1) {
-        pm_.reject("Select a READY or WAITING process before suspending it.");
+    const Process *selected = selectedPid_ == -1 ? nullptr : pm_.find(selectedPid_);
+    if (!selected || selected->state != ProcessState::Ready) {
+        pm_.reject("Select a READY process before suspending it.");
+        return;
+    }
+    pm_.suspend(selectedPid_);
+}
+
+void MainWindow::suspendWaitingProcess()
+{
+    leaveGuidedMode();
+    const Process *selected = selectedPid_ == -1 ? nullptr : pm_.find(selectedPid_);
+    if (!selected || selected->state != ProcessState::Waiting) {
+        pm_.reject("Select a WAITING process before suspending it.");
         return;
     }
     pm_.suspend(selectedPid_);
@@ -912,8 +1033,31 @@ void MainWindow::suspendProcess()
 void MainWindow::resumeSuspendedProcess()
 {
     leaveGuidedMode();
-    if (selectedPid_ == -1) {
-        pm_.reject("Select a suspended process before resuming it.");
+    const Process *selected = selectedPid_ == -1 ? nullptr : pm_.find(selectedPid_);
+    if (!selected || selected->state != ProcessState::SuspendedReady) {
+        pm_.reject("Select a READY SUSPENDED process before resuming it.");
+        return;
+    }
+    pm_.resumeSuspended(selectedPid_);
+}
+
+void MainWindow::completeSuspendedIo()
+{
+    leaveGuidedMode();
+    const Process *selected = selectedPid_ == -1 ? nullptr : pm_.find(selectedPid_);
+    if (!selected || selected->state != ProcessState::SuspendedWaiting) {
+        pm_.reject("Select a BLOCKED SUSPENDED process before completing its I/O.");
+        return;
+    }
+    pm_.unblock(selectedPid_, "I/O completed while suspended");
+}
+
+void MainWindow::resumeBlockedProcess()
+{
+    leaveGuidedMode();
+    const Process *selected = selectedPid_ == -1 ? nullptr : pm_.find(selectedPid_);
+    if (!selected || selected->state != ProcessState::SuspendedWaiting) {
+        pm_.reject("Select a BLOCKED SUSPENDED process before resuming it.");
         return;
     }
     pm_.resumeSuspended(selectedPid_);
@@ -933,6 +1077,8 @@ void MainWindow::terminateProcess()
 
 void MainWindow::resetSimulation()
 {
+    scenarioTimer_->stop();
+    scenarioAutoPaused_ = false;
     demoMode_ = false;
     scenarioMode_ = false;
     currentScenarioIndex_ = -1;
@@ -988,10 +1134,14 @@ void MainWindow::startDemo()
 
 void MainWindow::stopDemo()
 {
-    // Keep demoMode_ true so Restart Demo remains available after stopping.
-    // Reset Simulation is responsible for leaving demo mode.
-    engine_.pause();
-    setBanner("Demo stopped. The processes stay as they are - use Resume, Step, Restart Demo or Reset.", QString());
+    if (scenarioTimer_->isActive()) {
+        scenarioTimer_->stop();
+        scenarioAutoPaused_ = true;
+    } else {
+        engine_.pause();
+    }
+    setBanner("Simulation stopped. Processes remain at their current states.",
+              "Use Resume or Next Step to continue, or Reset Scenario to start over.");
     updateButtons();
 }
 
@@ -1017,10 +1167,18 @@ void MainWindow::updateModeVisibility()
     bottomControls_->setVisible(!presentation_);
     rightPanel_->setVisible(true);
     activityLogGroup_->setVisible(true);
-    manualModeButton_->setVisible(scenarioMode_);
+    scenarioNextButton_->setVisible(scenarioMode_);
+    scenarioResetButton_->setVisible(scenarioMode_);
     scenarioFullScreenButton_->setVisible(scenarioMode_);
+    manualModeButton_->setVisible(scenarioMode_);
+    stepButton_->setVisible(!scenarioMode_);
+    demoButton_->setVisible(!scenarioMode_);
+    restartDemoButton_->setVisible(!scenarioMode_);
+    stopDemoButton_->setVisible(scenarioMode_ || demoMode_);
     presentationButton_->setVisible(!scenarioMode_);
     ganttScroll_->setVisible(!scenarioMode_ && !presentation_);
+    activeProcessesGroup_->setTitle(scenarioMode_ ? "Active Processes" : "Process Control Block (PCB)");
+    updateResponsiveLayout();
 }
 
 // ------------------------------------------------------------------ extras
@@ -1102,6 +1260,7 @@ void MainWindow::applySpeed()
     double ms = intervals[qBound(0, speedCombo_->currentIndex(), 2)];
     if (presentation_) ms *= 1.35;                       // slightly slower for the audience
     engine_.setTickIntervalMs(static_cast<int>(ms));
+    scenarioTimer_->setInterval(static_cast<int>(ms));
     diagram_->setAnimationDuration(qMin(1200, static_cast<int>(ms * 0.55)));
 }
 
@@ -1160,25 +1319,49 @@ void MainWindow::updateButtons()
     const auto rs = engine_.runState();
     const bool running = (rs == SimulationEngine::RunState::Running);
     const bool paused = (rs == SimulationEngine::RunState::Paused);
+    const bool scenarioRunning = scenarioTimer_->isActive();
+    const bool busy = running || scenarioRunning;
     const bool any = !pm_.processes().isEmpty();
     const bool finished = pm_.allFinished();
+    bool hasAdmittableNew = false;
+    for (const Process &process : pm_.processes()) {
+        if (process.state == ProcessState::New && process.arrivalTime <= pm_.clock()) {
+            hasAdmittableNew = true;
+            break;
+        }
+    }
 
-    startButton_->setEnabled(rs == SimulationEngine::RunState::Stopped && any && !finished);
-    pauseButton_->setEnabled(running);
-    resumeButton_->setEnabled(paused);
-    scheduleButton_->setEnabled(!running && any && !finished);
-    stepButton_->setEnabled(!running && any && !finished);
-    blockButton_->setEnabled(pm_.runningPid() != -1);
-    unblockButton_->setEnabled(pm_.countInState(ProcessState::Waiting) > 0
-                                || pm_.countInState(ProcessState::SuspendedWaiting) > 0);
+    const bool canRun = scenarioMode_
+        ? !scenarioRunning && !scenarioAutoPaused_ && any && !finished
+        : rs == SimulationEngine::RunState::Stopped && any && !finished;
+    startButton_->setEnabled(canRun);
+    pauseButton_->setEnabled(running || scenarioRunning);
+    resumeButton_->setEnabled(paused || (scenarioMode_ && scenarioAutoPaused_));
+    scheduleButton_->setEnabled(!busy && !scenarioAutoPaused_ && any && !finished);
+    stepButton_->setEnabled(!busy && !scenarioAutoPaused_ && any && !finished);
+    admitButton_->setEnabled(!busy && !scenarioAutoPaused_ && hasAdmittableNew);
+    blockButton_->setEnabled(!busy && pm_.runningPid() != -1);
+    interruptButton_->setEnabled(!busy && pm_.runningPid() != -1);
+    unblockButton_->setEnabled(!busy
+                               && (pm_.countInState(ProcessState::Waiting) > 0
+                                   || pm_.countInState(ProcessState::SuspendedWaiting) > 0));
+    createButton_->setEnabled(!busy && !scenarioAutoPaused_);
+    musicPlayerButton_->setEnabled(!busy && !scenarioAutoPaused_);
+    sampleButton_->setEnabled(!busy && !scenarioAutoPaused_);
     const Process *selected = selectedPid_ == -1 ? nullptr : pm_.find(selectedPid_);
-    suspendButton_->setEnabled(selected && (selected->state == ProcessState::Ready
-                                             || selected->state == ProcessState::Waiting));
-    resumeSuspendedButton_->setEnabled(selected && (selected->state == ProcessState::SuspendedReady
-                                                     || selected->state == ProcessState::SuspendedWaiting));
-    terminateButton_->setEnabled(any && !finished);
+    suspendButton_->setEnabled(!busy && !scenarioAutoPaused_ && selected
+                               && selected->state == ProcessState::Ready);
+    suspendWaitingButton_->setEnabled(!busy && !scenarioAutoPaused_ && selected
+                                      && selected->state == ProcessState::Waiting);
+    resumeSuspendedButton_->setEnabled(!busy && !scenarioAutoPaused_ && selected
+                                       && selected->state == ProcessState::SuspendedReady);
+    completeSuspendedIoButton_->setEnabled(!busy && !scenarioAutoPaused_ && selected
+                                           && selected->state == ProcessState::SuspendedWaiting);
+    resumeBlockedButton_->setEnabled(!busy && !scenarioAutoPaused_ && selected
+                                     && selected->state == ProcessState::SuspendedWaiting);
+    terminateButton_->setEnabled(!busy && !scenarioAutoPaused_ && any && !finished);
     restartDemoButton_->setEnabled(demoMode_);
-    stopDemoButton_->setEnabled(demoMode_);
+    stopDemoButton_->setEnabled(running || paused || scenarioRunning || scenarioAutoPaused_);
     algoCombo_->setEnabled(!scenarioMode_ && !engine_.sessionLocked());
     quantumSpin_->setEnabled(engine_.scheduler().algorithm() == SchedulingAlgorithm::RoundRobin
                              && !scenarioMode_ && !engine_.sessionLocked());
@@ -1186,7 +1369,7 @@ void MainWindow::updateButtons()
                                     && currentScenarioIndex_ >= 0
                                     && currentScenarioIndex_ < scenarios_.size()
                                     && scenarioStepIndex_ < scenarios_[currentScenarioIndex_].steps.size()
-                                    && !running);
+                                    && !busy);
     scenarioResetButton_->setEnabled(currentScenarioIndex_ >= 0);
     scenarioFullScreenButton_->setEnabled(scenarioMode_);
 }

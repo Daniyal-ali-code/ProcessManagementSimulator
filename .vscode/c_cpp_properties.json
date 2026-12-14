@@ -1,0 +1,13 @@
+{
+    "configurations": [
+        {
+            "name": "CMake Build",
+            "compileCommands": [
+                "${workspaceFolder}/build/compile_commands.json"
+            ],
+            "cppStandard": "c++17",
+            "intelliSenseMode": "${default}"
+        }
+    ],
+    "version": 4
+}

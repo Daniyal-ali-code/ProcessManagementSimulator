@@ -1,19 +1,19 @@
-Start testing: Dec 14 19:13 Pakistan Standard Time
+Start testing: Dec 14 20:26 Pakistan Standard Time
 ----------------------------------------------------------
 1/1 Testing: ProcessStateTests
 1/1 Test: ProcessStateTests
 Command: "C:/Users/DELL/Downloads/ProcessManagementSimulator/build/ProcessStateTests.exe"
 Directory: C:/Users/DELL/Downloads/ProcessManagementSimulator/build
-"ProcessStateTests" start time: Dec 14 19:13 Pakistan Standard Time
+"ProcessStateTests" start time: Dec 14 20:26 Pakistan Standard Time
 Output:
 ----------------------------------------------------------
 Process state and guided case tests passed.
 <end of output>
-Test time =   0.17 sec
+Test time =   0.06 sec
 ----------------------------------------------------------
 Test Passed.
-"ProcessStateTests" end time: Dec 14 19:13 Pakistan Standard Time
+"ProcessStateTests" end time: Dec 14 20:26 Pakistan Standard Time
 "ProcessStateTests" time elapsed: 00:00:00
 ----------------------------------------------------------
 
-End testing: Dec 14 19:13 Pakistan Standard Time
+End testing: Dec 14 20:26 Pakistan Standard Time

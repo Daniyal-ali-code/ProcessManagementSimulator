@@ -18,7 +18,11 @@ ScenarioDefinition makeCase04IoCompletion()
             {ScenarioAction::Tick, 1, -1, "WAITING -> READY",
              "I/O finishes. The process must return to READY before being scheduled."},
             {ScenarioAction::Schedule, 1, -1, "READY -> RUNNING",
-             "The scheduler now selects the process from READY."}
+             "The scheduler now selects the process from READY."},
+            {ScenarioAction::Tick, 1, -1, "RUNNING continues",
+             "The process has one CPU unit left."},
+            {ScenarioAction::Tick, 1, -1, "RUNNING -> TERMINATED",
+             "The process uses its last CPU unit and finishes."}
         }
     };
 }

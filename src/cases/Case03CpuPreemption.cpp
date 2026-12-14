@@ -20,7 +20,15 @@ ScenarioDefinition makeCase03CpuPreemption()
             {ScenarioAction::Tick, 1, -1, "RUNNING -> READY",
              "Its quantum expired and another process is ready, so it moves to the back of the queue."},
             {ScenarioAction::Schedule, 2, -1, "READY -> RUNNING",
-             "The next process at the front of the Ready Queue receives the CPU."}
+             "The next process at the front of the Ready Queue receives the CPU."},
+            {ScenarioAction::Tick, 2, -1, "P2 continues RUNNING",
+             "P2 has used one of its two CPU units."},
+            {ScenarioAction::Tick, 2, -1, "P2 -> TERMINATED",
+             "P2 uses its second CPU unit and finishes."},
+            {ScenarioAction::Tick, 1, -1, "P1 continues RUNNING",
+             "P1 returns to the CPU and uses the first of its remaining units."},
+            {ScenarioAction::Tick, 1, -1, "P1 -> TERMINATED",
+             "P1 uses its final CPU unit and finishes."}
         }
     };
 }

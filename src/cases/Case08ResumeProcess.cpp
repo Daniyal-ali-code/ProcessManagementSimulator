@@ -16,7 +16,13 @@ ScenarioDefinition makeCase08ResumeProcess()
             {ScenarioAction::Resume, 1, -1, "READY SUSPENDED -> READY",
              "Resuming returns the process to the Ready Queue."},
             {ScenarioAction::Schedule, 1, -1, "READY -> RUNNING",
-             "Only after returning to READY can the scheduler dispatch it."}
+             "Only after returning to READY can the scheduler dispatch it."},
+            {ScenarioAction::Tick, 1, -1, "RUNNING continues",
+             "The process has two CPU units left."},
+            {ScenarioAction::Tick, 1, -1, "RUNNING continues",
+             "The process has one CPU unit left."},
+            {ScenarioAction::Tick, 1, -1, "RUNNING -> TERMINATED",
+             "The process uses its final CPU unit and finishes."}
         }
     };
 }

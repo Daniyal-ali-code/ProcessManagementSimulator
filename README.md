@@ -92,6 +92,8 @@ ten small demonstrations. Read the expected transition and reason, then press **
 The process table, diagram, CPU status, queues and log update after every step. Press **Reset This Case**
 to repeat it. Press **View Demonstration Full Screen** to enlarge the current case for classroom
 projection. Press **Exit Full Screen** or F11 to return.
+Cases that demonstrate an intermediate transition include follow-up steps so the process can continue
+to normal termination instead of remaining in READY or RUNNING when the demonstration ends.
 
 1. Normal execution: NEW -> READY -> RUNNING -> TERMINATED
 2. I/O operation: RUNNING -> WAITING -> READY -> RUNNING

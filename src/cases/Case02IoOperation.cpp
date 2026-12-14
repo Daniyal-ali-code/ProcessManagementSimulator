@@ -21,8 +21,6 @@ ScenarioDefinition makeCase02IoOperation()
              "The disk operation completes, so the process joins the Ready Queue."},
             {ScenarioAction::Tick, 1, -1, "READY -> RUNNING",
              "The scheduler dispatches the process again."},
-            {ScenarioAction::Tick, 1, -1, "RUNNING continues",
-             "The process still has one CPU unit left."},
             {ScenarioAction::Tick, 1, -1, "RUNNING -> TERMINATED",
              "The process uses its last CPU unit and finishes."}
         }
