@@ -1,0 +1,7 @@
+set(__QT_DEPLOY_TARGETS "ProcessManagementSimulator;ProcessStateTests")
+set(__QT_DEPLOY_TARGET_ProcessManagementSimulator_FILE "C:/Users/DELL/Downloads/ProcessManagementSimulator/build/ProcessManagementSimulator.exe")
+set(__QT_DEPLOY_TARGET_ProcessManagementSimulator_TYPE EXECUTABLE)
+set(__QT_DEPLOY_TARGET_ProcessManagementSimulator_RUNTIME_DLLS "C:/msys64/ucrt64/bin/Qt6Widgets.dll;C:/msys64/ucrt64/bin/Qt6Gui.dll;C:/msys64/ucrt64/bin/Qt6Core.dll")
+set(__QT_DEPLOY_TARGET_ProcessStateTests_FILE "C:/Users/DELL/Downloads/ProcessManagementSimulator/build/ProcessStateTests.exe")
+set(__QT_DEPLOY_TARGET_ProcessStateTests_TYPE EXECUTABLE)
+set(__QT_DEPLOY_TARGET_ProcessStateTests_RUNTIME_DLLS "C:/msys64/ucrt64/bin/Qt6Widgets.dll;C:/msys64/ucrt64/bin/Qt6Gui.dll;C:/msys64/ucrt64/bin/Qt6Core.dll")
