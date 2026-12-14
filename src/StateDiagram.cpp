@@ -23,8 +23,8 @@ static QPointF nodePos(int stateIndex)
         QPointF(30, 60),    // NEW
         QPointF(330, 60),   // READY
         QPointF(630, 60),   // RUNNING
-        QPointF(930, 60),   // TERMINATED
-        QPointF(490, 400),  // WAITING
+        QPointF(490, 400),  // TERMINATED
+        QPointF(930, 60),   // WAITING
         QPointF(170, 400),  // READY SUSPENDED
         QPointF(810, 400)   // BLOCKED SUSPENDED
     };
@@ -237,19 +237,19 @@ void StateDiagram::rebuild()
     addArrow(ProcessState::Running, ProcessState::Ready,
              QLineF(630, 190, 540, 190), "priority / time quantum", QPointF(0, 16));
     addArrow(ProcessState::Running, ProcessState::Terminated,
-             QLineF(840, 115, 930, 115), "completion", QPointF(0, -14));
+             QLineF(760, 250, 680, 400), "completion", QPointF(-24, -4));
     addArrow(ProcessState::Running, ProcessState::Waiting,
-             QLineF(770, 250, 650, 400), "I/O request", QPointF(34, -4));
+             QLineF(840, 115, 930, 115), "I/O request", QPointF(0, -14));
     addArrow(ProcessState::Waiting, ProcessState::Ready,
-             QLineF(510, 400, 450, 250), "I/O completion", QPointF(-42, -2));
+             QLineF(1035, 250, 435, 250), "I/O completion", QPointF(0, 14));
     addArrow(ProcessState::Ready, ProcessState::SuspendedReady,
              QLineF(370, 250, 280, 400), "suspend", QPointF(-28, -4));
     addArrow(ProcessState::SuspendedReady, ProcessState::Ready,
              QLineF(390, 400, 470, 250), "resume", QPointF(28, -4));
     addArrow(ProcessState::Waiting, ProcessState::SuspendedWaiting,
-             QLineF(700, 490, 810, 490), "suspend", QPointF(0, -14));
+             QLineF(1035, 250, 915, 400), "suspend", QPointF(34, -4));
     addArrow(ProcessState::SuspendedWaiting, ProcessState::Waiting,
-             QLineF(810, 450, 700, 450), "resume", QPointF(0, -14));
+             QLineF(895, 400, 1015, 250), "resume", QPointF(-34, -4));
     addArrow(ProcessState::SuspendedWaiting, ProcessState::SuspendedReady,
              QLineF(810, 570, 380, 570), "I/O completed but still suspended", QPointF(0, -16));
 
@@ -429,13 +429,10 @@ void StateDiagram::onStateChanged(int pid, ProcessState from, ProcessState to)
                                          static_cast<int>(order_[static_cast<int>(to)].size()));
     if (isKillTransition(from, to)) {
         // A kill has no arrow: go around the other nodes to TERMINATED.
-        if (from == ProcessState::Waiting) {
-            path.lineTo(kSceneW - 25, t->pos().y());
-            path.lineTo(kSceneW - 25, endSlot.y());
-        } else {
-            path.lineTo(t->pos().x(), 38);
-            path.lineTo(endSlot.x(), 38);
-        }
+        // Route user-terminated processes around the diagram and enter
+        // TERMINATE from below, regardless of their previous state.
+        path.lineTo(t->pos().x(), kSceneH - 38);
+        path.lineTo(endSlot.x(), kSceneH - 38);
     } else {
         const QLineF arrow = arrows_.value(static_cast<int>(from) * 10 + static_cast<int>(to));
         path.lineTo(arrow.p1());      // go to the start of the arrow,
