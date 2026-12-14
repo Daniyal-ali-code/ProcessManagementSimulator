@@ -94,6 +94,24 @@ int main(int argc, char *argv[])
                         && killedManager.killedCount() == 1,
                     "user termination is counted as abnormal, not successful completion");
 
+    ProcessManager readyKillManager;
+    const int readyKillPid = readyKillManager.createProcess("Ready kill", 2, 1, 0);
+    readyKillManager.admit(readyKillPid);
+    passed &= check(readyKillManager.terminate(readyKillPid)
+                        && readyKillManager.readyQueue().isEmpty()
+                        && readyKillManager.find(readyKillPid)->state == ProcessState::Terminated,
+                    "terminating a READY process removes it from the ready queue");
+
+    ProcessManager waitingKillManager;
+    const int waitingKillPid = waitingKillManager.createProcess("Waiting kill", 3, 1, 0);
+    waitingKillManager.admit(waitingKillPid);
+    waitingKillManager.dispatch(waitingKillPid);
+    waitingKillManager.block(waitingKillPid, -1, "test wait");
+    passed &= check(waitingKillManager.terminate(waitingKillPid)
+                        && waitingKillManager.find(waitingKillPid)->state == ProcessState::Terminated
+                        && waitingKillManager.runningPid() == -1,
+                    "terminating a WAITING process succeeds without leaving a CPU owner");
+
     const QVector<ScenarioDefinition> scenarios = scenarioCatalog();
     passed &= check(scenarios.size() == 10, "all ten guided cases are registered");
     for (const ScenarioDefinition &scenario : scenarios) {
