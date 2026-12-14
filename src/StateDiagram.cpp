@@ -17,14 +17,16 @@ static const qreal kTokenTop = 66;   // tokens start this far below the top of a
 // Each state has a fixed position in the diagram.
 static QPointF nodePos(int stateIndex)
 {
+    // Match the textbook layout: four primary states across the top,
+    // with the two suspension states and WAIT/BLOCK along the bottom.
     static const QPointF pos[kProcessStateCount] = {
         QPointF(30, 60),    // NEW
         QPointF(330, 60),   // READY
         QPointF(630, 60),   // RUNNING
-        QPointF(930, 400),  // WAITING
         QPointF(930, 60),   // TERMINATED
-        QPointF(260, 400),  // READY SUSPENDED
-        QPointF(630, 400)   // BLOCKED SUSPENDED
+        QPointF(490, 400),  // WAITING
+        QPointF(170, 400),  // READY SUSPENDED
+        QPointF(810, 400)   // BLOCKED SUSPENDED
     };
     return pos[stateIndex];
 }
@@ -220,22 +222,28 @@ void StateDiagram::rebuild()
     }
 
     // Arrows = the valid transitions. Tokens travel along these lines.
-    addArrow(ProcessState::New, ProcessState::Ready, QLineF(240, 115, 330, 115), "admit", QPointF(0, -14));
-    addArrow(ProcessState::Ready, ProcessState::Running, QLineF(540, 100, 630, 100), "dispatch", QPointF(0, -14));
-    addArrow(ProcessState::Running, ProcessState::Ready, QLineF(630, 190, 540, 190), "preempt", QPointF(0, 14));
-    addArrow(ProcessState::Running, ProcessState::Terminated, QLineF(840, 125, 930, 125), "exit", QPointF(0, -14));
-    addArrow(ProcessState::Running, ProcessState::Waiting, QLineF(800, 250, 980, 400), "block / I/O", QPointF(42, 0));
-    addArrow(ProcessState::Waiting, ProcessState::Ready, QLineF(930, 420, 510, 250), "I/O done", QPointF(-10, -5));
+    addArrow(ProcessState::New, ProcessState::Ready,
+             QLineF(240, 115, 330, 115), "admit", QPointF(0, -14));
+    addArrow(ProcessState::Ready, ProcessState::Running,
+             QLineF(540, 100, 630, 100), "schedule / dispatch", QPointF(0, -16));
+    addArrow(ProcessState::Running, ProcessState::Ready,
+             QLineF(630, 190, 540, 190), "priority / time quantum", QPointF(0, 16));
+    addArrow(ProcessState::Running, ProcessState::Terminated,
+             QLineF(840, 115, 930, 115), "completion", QPointF(0, -14));
+    addArrow(ProcessState::Running, ProcessState::Waiting,
+             QLineF(770, 250, 650, 400), "I/O request", QPointF(34, -4));
+    addArrow(ProcessState::Waiting, ProcessState::Ready,
+             QLineF(510, 400, 450, 250), "I/O completion", QPointF(-42, -2));
     addArrow(ProcessState::Ready, ProcessState::SuspendedReady,
-             QLineF(380, 250, 380, 400), "suspend", QPointF(-35, 0));
+             QLineF(370, 250, 280, 400), "suspend", QPointF(-28, -4));
     addArrow(ProcessState::SuspendedReady, ProcessState::Ready,
-             QLineF(420, 400, 440, 250), "resume", QPointF(35, 0));
+             QLineF(390, 400, 470, 250), "resume", QPointF(28, -4));
     addArrow(ProcessState::Waiting, ProcessState::SuspendedWaiting,
-             QLineF(930, 490, 840, 490), "suspend", QPointF(0, -14));
+             QLineF(700, 490, 810, 490), "suspend", QPointF(0, -14));
     addArrow(ProcessState::SuspendedWaiting, ProcessState::Waiting,
-             QLineF(840, 450, 930, 450), "resume", QPointF(0, -14));
+             QLineF(810, 450, 700, 450), "resume", QPointF(0, -14));
     addArrow(ProcessState::SuspendedWaiting, ProcessState::SuspendedReady,
-             QLineF(630, 550, 470, 550), "I/O complete while suspended", QPointF(0, -14));
+             QLineF(810, 570, 380, 570), "I/O completed but still suspended", QPointF(0, -16));
 
     QFont cf; cf.setBold(true); cf.setPointSizeF(11);
     auto *cap = scene_->addSimpleText("PROCESS STATE DIAGRAM", cf);
