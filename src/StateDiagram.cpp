@@ -117,7 +117,15 @@ void StateNodeItem::paint(QPainter *p, const QStyleOptionGraphicsItem *, QWidget
     title.setPointSizeF(presentation_ ? 16 : 13);
     p->setFont(title);
     p->setPen(c);
-    p->drawText(QRectF(14, 8, 148, 30), Qt::AlignLeft | Qt::AlignVCenter, stateToString(state_));
+    QString nodeTitle = stateToString(state_);
+    switch (state_) {
+    case ProcessState::Running: nodeTitle = "RUN"; break;
+    case ProcessState::Waiting: nodeTitle = "WAIT / BLOCK"; break;
+    case ProcessState::SuspendedWaiting: nodeTitle = "SUSPEND WAIT"; break;
+    case ProcessState::Terminated: nodeTitle = "TERMINATE"; break;
+    default: break;
+    }
+    p->drawText(QRectF(14, 8, 148, 30), Qt::AlignLeft | Qt::AlignVCenter, nodeTitle);
 
     const QRectF badge(kWidth - 46, 10, 34, 26);          // process counter
     p->setBrush(c);
