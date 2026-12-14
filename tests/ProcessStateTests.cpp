@@ -112,6 +112,36 @@ int main(int argc, char *argv[])
                         && waitingKillManager.runningPid() == -1,
                     "terminating a WAITING process succeeds without leaving a CPU owner");
 
+    // Every arrow in the reference process-state diagram must be a legal transition.
+    const QVector<QPair<ProcessState, ProcessState>> diagramTransitions = {
+        {ProcessState::New, ProcessState::Ready},
+        {ProcessState::Ready, ProcessState::Running},
+        {ProcessState::Running, ProcessState::Ready},
+        {ProcessState::Running, ProcessState::Terminated},
+        {ProcessState::Running, ProcessState::Waiting},
+        {ProcessState::Waiting, ProcessState::Ready},
+        {ProcessState::Ready, ProcessState::SuspendedReady},
+        {ProcessState::SuspendedReady, ProcessState::Ready},
+        {ProcessState::Waiting, ProcessState::SuspendedWaiting},
+        {ProcessState::SuspendedWaiting, ProcessState::Waiting},
+        {ProcessState::SuspendedWaiting, ProcessState::SuspendedReady}
+    };
+    for (const auto &transition : diagramTransitions) {
+        passed &= check(isValidTransition(transition.first, transition.second),
+                        QString("diagram transition %1 -> %2 is allowed")
+                            .arg(stateToString(transition.first), stateToString(transition.second)));
+    }
+
+    ProcessManager suspendedResumeManager;
+    const int suspendedResumePid = suspendedResumeManager.createProcess("Suspended wait resume", 4, 1, 0);
+    suspendedResumeManager.admit(suspendedResumePid);
+    suspendedResumeManager.dispatch(suspendedResumePid);
+    suspendedResumeManager.block(suspendedResumePid, -1, "manual wait");
+    suspendedResumeManager.suspend(suspendedResumePid);
+    passed &= check(suspendedResumeManager.resumeSuspended(suspendedResumePid)
+                        && suspendedResumeManager.find(suspendedResumePid)->state == ProcessState::Waiting,
+                    "resuming BLOCKED SUSPENDED returns the process to WAITING, not READY");
+
     const QVector<ScenarioDefinition> scenarios = scenarioCatalog();
     passed &= check(scenarios.size() == 10, "all ten guided cases are registered");
     for (const ScenarioDefinition &scenario : scenarios) {
