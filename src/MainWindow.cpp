@@ -119,6 +119,7 @@ MainWindow::MainWindow(QWidget *parent)
 
     bodyLayout_ = new QBoxLayout(QBoxLayout::LeftToRight);
     bodyLayout_->setSpacing(8);
+    bottomControls_ = buildBottomControls();
     leftPanel_ = buildLeftPanel();
     centerPanel_ = buildCenter();
     rightPanel_ = buildRightPanel();
@@ -126,7 +127,6 @@ MainWindow::MainWindow(QWidget *parent)
     bodyLayout_->addWidget(centerPanel_, 1);
     bodyLayout_->addWidget(rightPanel_);
     root->addLayout(bodyLayout_, 1);
-    bottomControls_ = buildBottomControls();
     root->addWidget(bottomControls_);
     dashboardScroll_->setWidget(central);
     setCentralWidget(dashboardScroll_);
@@ -186,7 +186,7 @@ void MainWindow::updateResponsiveLayout()
     headerMetricsLayout_->setDirection(width >= 760 ? QBoxLayout::LeftToRight : QBoxLayout::TopToBottom);
     bodyLayout_->setDirection(wide ? QBoxLayout::LeftToRight : QBoxLayout::TopToBottom);
     bottomLayout_->setDirection(wide ? QBoxLayout::LeftToRight : QBoxLayout::TopToBottom);
-    leftPanel_->setMaximumWidth(wide ? 238 : QWIDGETSIZE_MAX);
+    leftPanel_->setMaximumWidth(wide ? 330 : QWIDGETSIZE_MAX);
     rightPanel_->setMaximumWidth(wide ? 278 : QWIDGETSIZE_MAX);
 
     const int stateColumns = width >= 1250 ? 7 : (width >= 760 ? 4 : (width >= 560 ? 3 : 2));
@@ -197,13 +197,13 @@ void MainWindow::updateResponsiveLayout()
     for (int column = 0; column < 7; ++column)
         statsGrid_->setColumnStretch(column, column < stateColumns ? 1 : 0);
 
-    const int controlColumns = width >= 1250 ? 5 : (width >= 760 ? 4 : 2);
+    const int controlColumns = 2;
     for (QPushButton *button : processButtons_)
         processGrid_->removeWidget(button);
     for (int i = 0; i < processButtons_.size(); ++i)
         processGrid_->addWidget(processButtons_[i], i / controlColumns, i % controlColumns);
-    for (int column = 0; column < 5; ++column)
-        processGrid_->setColumnStretch(column, column < controlColumns ? 1 : 0);
+    for (int column = 0; column < 2; ++column)
+        processGrid_->setColumnStretch(column, 1);
 
     const bool compactTable = width < 900;
     for (int column = 0; column < table_->model()->columnCount(); ++column) {
@@ -283,7 +283,7 @@ QWidget *MainWindow::buildLeftPanel()
     auto *scroll = new QScrollArea;
     scroll->setWidgetResizable(true);
     scroll->setMinimumWidth(0);
-    scroll->setMaximumWidth(238);
+    scroll->setMaximumWidth(330);
     scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     auto *content = new QWidget;
     auto *col = new QVBoxLayout(content);
@@ -300,8 +300,6 @@ QWidget *MainWindow::buildLeftPanel()
     scenarioList_->setMinimumHeight(210);
     scenarioList_->setSelectionMode(QAbstractItemView::SingleSelection);
     caseLayout->addWidget(scenarioList_, 1);
-    col->addWidget(scenarioGroup_, 1);
-
     demoControlsGroup_ = new QGroupBox("Demonstration Controls");
     auto *demoGrid = new QGridLayout(demoControlsGroup_);
     demoGrid->setContentsMargins(8, 12, 8, 8);
@@ -331,6 +329,8 @@ QWidget *MainWindow::buildLeftPanel()
     demoGrid->setColumnStretch(0, 1);
     demoGrid->setColumnStretch(1, 1);
     col->addWidget(demoControlsGroup_);
+    col->addWidget(procGroup_);
+    col->addWidget(scenarioGroup_, 1);
 
     // Keep the configured scheduler available to the simulation code, but out of the teaching UI.
     schedGroup_ = new QGroupBox("Scheduler");
@@ -494,8 +494,6 @@ QWidget *MainWindow::buildBottomControls()
         processGrid_->addWidget(processButtons_[i], 0, i);
     for (int column = 0; column < processButtons_.size(); ++column)
         processGrid_->setColumnStretch(column, 1);
-    bottomLayout_->addWidget(procGroup_, 4);
-
     suspendGroup_ = new QGroupBox("Suspension Controls");
     suspendGrid_ = new QGridLayout(suspendGroup_);
     suspendGrid_->setContentsMargins(8, 13, 8, 7);
