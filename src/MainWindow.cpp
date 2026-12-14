@@ -1064,12 +1064,18 @@ void MainWindow::resumeBlockedProcess()
 void MainWindow::terminateProcess()
 {
     leaveGuidedMode();
-    int pid = selectedPid_;
-    if (pid == -1) pid = pm_.runningPid();      // nothing selected: use the running process
+
+    // Prefer the selected live process. A stale selection (for example, a row
+    // that is already TERMINATED) must not prevent terminating the running one.
+    const Process *selected = selectedPid_ == -1 ? nullptr : pm_.find(selectedPid_);
+    int pid = (selected && selected->state != ProcessState::Terminated)
+        ? selected->pid : pm_.runningPid();
+
     if (pid == -1) {
-        pm_.reject("Select a process in the table (or click its token) first.");
+        pm_.reject("Select a live process in the table (or click its token) first.");
         return;
     }
+
     pm_.terminate(pid);
 }
 
@@ -1357,7 +1363,9 @@ void MainWindow::updateButtons()
                                            && selected->state == ProcessState::SuspendedWaiting);
     resumeBlockedButton_->setEnabled(!busy && !scenarioAutoPaused_ && selected
                                      && selected->state == ProcessState::SuspendedWaiting);
-    terminateButton_->setEnabled(!busy && !scenarioAutoPaused_ && any && !finished);
+    const bool hasSelectedLiveProcess = selected && selected->state != ProcessState::Terminated;
+    const bool hasTerminationTarget = hasSelectedLiveProcess || pm_.runningPid() != -1;
+    terminateButton_->setEnabled(!busy && !scenarioAutoPaused_ && hasTerminationTarget);
     restartDemoButton_->setEnabled(demoMode_);
     stopDemoButton_->setEnabled(running || paused || scenarioRunning || scenarioAutoPaused_);
     algoCombo_->setEnabled(!scenarioMode_ && !engine_.sessionLocked());
